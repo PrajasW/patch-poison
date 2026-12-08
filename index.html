@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PatchPoison: Poisoning Multi-View Datasets to Degrade 3D Reconstruction</title>
+<meta name="description" content="PatchPoison adds a small checkerboard patch to the corner of every photo in a multi-view dataset. It corrupts COLMAP feature matching and breaks 3D Gaussian Splatting reconstruction while the images look unchanged. CVPR 2026 Workshop (SPAR-3D).">
+<meta name="author" content="Prajas Wadekar, Venkata Sai Pranav Bachina, Kunal Bhosikar, Ankit Gangwal, Charu Sharma">
+<meta property="og:type" content="article">
+<meta property="og:title" content="PatchPoison: Poisoning Multi-View Datasets to Degrade 3D Reconstruction">
+<meta property="og:description" content="A 12×12 px checkerboard in the corner of each image breaks SfM and 3D Gaussian Splatting. CVPR 2026 Workshop on Security, Privacy, and Adversarial Robustness in 3D Generative Vision Models (SPAR-3D).">
+<meta property="og:image" content="https://prajasw.github.io/patch-poison/img/paper/teaser.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&display=swap">
+<link rel="stylesheet" href="assets/style.css?v=3">
+<script>
+  (function () { try { if (localStorage.getItem("patchpoison-theme") === "dark") document.documentElement.setAttribute("data-theme", "dark"); } catch (e) {} })();
+</script>
+<script>
+  window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]] }, options: { skipHtmlTags: ["script", "noscript", "style", "textarea", "pre", "code"] } };
+</script>
+<script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body id="top">
+
+<div class="minibar" id="minibar">
+  <div class="inner">
+    <a class="label" href="#top">PatchPoison</a>
+    <nav id="mininav">
+      <a href="#demo">Demo</a>
+      <a href="#abstract">Abstract</a>
+      <a href="#method">Method</a>
+      <a href="#why">Why it works</a>
+      <a href="#results">Results</a>
+      <a href="#ablations">Ablations</a>
+      <a href="#baselines">Baselines</a>
+      <a href="#citation">Citation</a>
+    </nav>
+    <button class="icon-btn" data-theme-toggle aria-label="Switch to dark theme" title="Switch theme">&#x2600;&#xFE0F;</button>
+  </div>
+</div>
+
+<div class="topbar">
+  <button class="icon-btn" data-theme-toggle aria-label="Switch to dark theme" title="Switch theme">&#x2600;&#xFE0F;</button>
+</div>
+
+<header class="masthead">
+  <a class="venue" href="https://www.spar3d.org/" target="_blank" rel="noopener">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>Accepted at the CVPR 2026 Workshop on Security, Privacy, and Adversarial Robustness in 3D Generative Vision Models (SPAR-3D)
+  </a>
+  <h1 class="title"><span class="pp">PatchPoison</span>: Poisoning Multi-View Datasets to Degrade 3D Reconstruction</h1>
+  <p class="authors">
+    <span>Prajas Wadekar</span>
+    <span>Venkata Sai Pranav Bachina<sup>*</sup></span>
+    <span>Kunal Bhosikar<sup>*</sup></span>
+    <span>Ankit Gangwal</span>
+    <span>Charu Sharma</span>
+  </p>
+  <p class="affiliation">International Institute of Information Technology, Hyderabad &nbsp;·&nbsp; <sup>*</sup>equal contribution</p>
+
+  <div class="resources">
+    <a href="https://arxiv.org/abs/2604.13153" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>
+      arXiv
+    </a>
+    <a href="https://arxiv.org/pdf/2604.13153" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+      PDF
+    </a>
+    <a href="https://github.com/PrajasW/patch-poison" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.6-1.4-1.4-1.8-1.4-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.9 1.2 1.9 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.6 18.3 5 18.3 5c.7 1.7.3 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg>
+      Code
+    </a>
+    <a href="#citation">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 7h4v4H7zM13 7h4v4h-4zM7 11c0 3-1 5-3 6M13 11c0 3-1 5-3 6"/></svg>
+      BibTeX
+    </a>
+  </div>
+</header>
+
+<main>
+
+<!-- ============================================================ demo -->
+<section id="demo" class="wide">
+  <div class="hero">
+    <div class="hero-main">
+      <div class="cmp" id="cmp" data-mode="slider" tabindex="0" role="slider" aria-label="Drag to compare the reconstruction from clean data (left) with the one from PatchPoison data (right)" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+        <img class="a" id="r-clean" alt="3DGS render, trained on the clean photos">
+        <img class="b" id="r-poison" alt="3DGS render, trained on the PatchPoison photos">
+        <canvas id="r-diff" hidden></canvas>
+        <div class="handle" aria-hidden="true"></div>
+        <span class="lbl l">Trained on clean data</span>
+        <span class="lbl r">Trained on poisoned data</span>
+      </div>
+      <p class="hero-cap" id="hero-cap"></p>
+    </div>
+
+    <aside class="hero-side">
+      <div class="side-block">
+        <div class="side-label">Scene</div>
+        <div class="scene-pick" id="scene-pick"></div>
+      </div>
+
+      <div class="side-block">
+        <div class="seg" role="group" aria-label="View mode">
+          <button type="button" data-mode="slider" aria-pressed="true">Slider</button>
+          <button type="button" data-mode="sbs" aria-pressed="false">Side by side</button>
+          <button type="button" data-mode="diff" aria-pressed="false">Difference</button>
+        </div>
+      </div>
+
+      <div class="side-block" id="nums-block">
+        <div class="side-label" id="nums-label">Render quality, clean → poisoned</div>
+        <table class="nums"><tbody id="nums"></tbody></table>
+      </div>
+
+      <div class="side-block" id="input-block">
+        <div class="side-label">The only change to each training photo</div>
+        <div class="input-pair">
+          <canvas id="in-full" width="800" height="800" aria-label="A poisoned training photo"></canvas>
+          <canvas id="in-zoom" width="240" height="240" aria-label="Its bottom-left corner, enlarged"></canvas>
+        </div>
+        <div class="seg seg-sm" role="group" aria-label="Patch size">
+          <button type="button" data-patch="100" aria-pressed="true">100 px patch</button>
+          <button type="button" data-patch="12" aria-pressed="false">12 px patch</button>
+        </div>
+        <p class="side-note" id="in-note"></p>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- ======================================================== abstract -->
+<section id="abstract">
+  <h2>Abstract</h2>
+  <p>3D Gaussian Splatting can turn any public photo collection into a detailed 3D model, whether or not the owner agreed. PatchPoison is a defence the owner applies <em>before</em> sharing the photos: it pastes a small, high-frequency checkerboard into the same corner of every image. The patch targets the feature-matching stage of Structure-from-Motion (COLMAP). It creates spurious correspondences that push the estimated camera poses off, and 3DGS trained on those poses falls apart. The method needs no optimisation, no access to the attacker's model and no change to the pipeline.</p>
+  <p>On NeRF-Synthetic, a 12&nbsp;×&nbsp;12&nbsp;px patch (0.02% of the pixels) raises the reconstruction's LPIPS from 0.050 to 0.336, while the poisoned photos keep an SSIM of 0.9996 to the originals. At the default 100&nbsp;px, mean render PSNR drops from 33.0 to 16.2&nbsp;dB and every one of the eight scenes breaks.</p>
+</section>
+
+<!-- ========================================================== method -->
+<section id="method">
+  <h2>How it works</h2>
+  <p>A NeRF or 3DGS pipeline runs in two stages. Structure-from-Motion first works out where each camera was: it detects SIFT keypoints, matches them between photos, discards geometrically inconsistent matches with RANSAC and solves for the poses. 3DGS then fits the scene to those poses. If the poses are wrong, nothing downstream can fix them.</p>
+  <ol class="steps">
+    <li><b>Checkerboards are full of strong corners.</b> SIFT fires on them many times, with distinctive descriptors.</li>
+    <li><b>The patch sits at the same pixels in every photo,</b> so its keypoints match across views with high confidence.</li>
+    <li><b>Those matches say the camera never moved.</b> They agree with each other, so many survive RANSAC, while the real scene says the camera did move.</li>
+    <li><b>Bundle adjustment tries to satisfy both</b> and returns distorted poses. 3DGS trained on them gives a blurred, fragmented or empty model.</li>
+  </ol>
+
+  <figure class="paper">
+    <img src="img/paper/pipeline.jpg" alt="Pipeline: clean chair images go through COLMAP, giving a neat ring of cameras and a good 3DGS chair. With the patch added, COLMAP gives a scattered, broken camera set and 3DGS produces broken chairs." width="2000" height="1119" loading="lazy">
+    <figcaption><b>Figure 2.</b> Top: clean photos give a clean ring of COLMAP cameras and a good model. Bottom: the same photos with the patch give wrong poses and a degraded reconstruction.</figcaption>
+  </figure>
+
+  <p>Formally, the defender looks for poisoned images \(I_i^*\) that stay close to the originals, \(D(I_i, I_i^*) \approx 0\), while the model built from them is far from the clean one. The patch is a binary checkerboard \(M\) of size \(P\times P\) with block size \(b\), placed at a fixed corner \(\Omega\) with strength \(\alpha\):</p>
+  <div class="eq">\[ I_i^* = I_i \odot (1 - \alpha M_\Omega) + \alpha M_\Omega \]</div>
+  <p class="note-text">The defender only controls their own photos and never sees the reconstruction pipeline. The reconstructor runs the official 3DGS code with COLMAP poses and default settings. All numbers are averaged over three runs.</p>
+</section>
+
+<!-- ============================================================= why -->
+<section id="why">
+  <h2>Seeing the spurious matches</h2>
+  <p>A two-view illustration of the mechanism: SIFT on two training views, Lowe's ratio test, then a RANSAC fundamental-matrix check. Only matches that pass RANSAC are drawn. The patch adds the same ~72 keypoints at the same coordinates to every photo, and the patch-to-patch matches pass verification because they all agree with each other. How much they dominate depends on the scene: 39–56% of the verified matches in ficus, materials, mic and drums, but almost none in chair and hotdog, where the object has plenty of texture of its own. COLMAP faces this in every one of the thousands of image pairs it matches.</p>
+
+  <div class="sift">
+    <div class="sift-bar">
+      <div class="chips" id="sift-scenes" aria-label="Scene"></div>
+      <div class="seg seg-sm" role="group" aria-label="Images">
+        <button type="button" data-sift-mode="clean" aria-pressed="false">Clean</button>
+        <button type="button" data-sift-mode="poisoned" aria-pressed="true">Poisoned</button>
+      </div>
+    </div>
+    <canvas class="sift-canvas" id="sift-canvas" width="1600" height="800" aria-label="Two training views side by side with lines joining matched SIFT keypoints"></canvas>
+    <p class="sift-read" id="sift-read"></p>
+    <p class="fine">OpenCV SIFT, ratio 0.8, RANSAC at 4 px. Not part of the paper's evaluation, which runs full COLMAP on all 100 views.</p>
+  </div>
+</section>
+
+<!-- ========================================================= results -->
+<section id="results">
+  <h2>Every scene breaks</h2>
+  <p>With the default patch (100&nbsp;px, block 4), every NeRF-Synthetic scene loses 12–22&nbsp;dB of render PSNR and its LPIPS rises 3.6–18.5×. The poisoned photos stay at SSIM 0.983 to the originals.</p>
+  <div class="card wide" id="chart-scenes"></div>
+  <details class="more">
+    <summary>More renders from poisoned models (Figure 3)</summary>
+    <figure class="dark">
+      <img src="img/paper/renders.jpg" alt="Grid of 16 renders from 3DGS models trained on poisoned data: a chair seen from behind and in fragments, a lego bulldozer smeared and partial, materials spheres scattered, a ship torn into shards. The checkerboard patch is visible in the bottom-left of several renders." width="2000" height="2000" loading="lazy">
+      <figcaption>Rows: chair, lego, materials, ship. The geometry is fragmented and misplaced, and the model re-renders the patch itself. Views that rendered entirely black, the majority, are left out.</figcaption>
+    </figure>
+  </details>
+</section>
+
+<!-- ======================================================= ablations -->
+<section id="ablations">
+  <h2>What makes the patch work</h2>
+  <p>Each panel changes one factor of the default patch and shows how well 3DGS fits the poisoned data. Lower PSNR means a stronger attack; the dashed line is training on clean data. The line under each panel says how visible the patch is.</p>
+  <ul class="findings">
+    <li><b>Size:</b> the smallest 12&nbsp;px patch already does most of the damage. Bigger patches only make it more visible.</li>
+    <li><b>Frequency:</b> 1–2&nbsp;px blocks look like noise to SIFT and barely work. Blocks of 4–10&nbsp;px are the strongest.</li>
+    <li><b>Contrast:</b> light squares at intensity 5–10 do nothing. From 25 on the attack works fully, with the image still at 41&nbsp;dB PSNR. A transparency of α&nbsp;=&nbsp;0.1 is enough.</li>
+    <li><b>Coverage:</b> poisoning half the photos matches poisoning all of them. At 5–10% COLMAP finds enough clean matches.</li>
+    <li><b>Real scenes:</b> on Mip-NeRF 360 the trend holds, though textured scenes such as <em>garden</em> hide the patch better.</li>
+  </ul>
+  <div class="card wide" id="chart-ablations"></div>
+  <div class="card wide" id="chart-pattern"></div>
+</section>
+
+<!-- ======================================================= baselines -->
+<section id="baselines">
+  <h2>Compared with ordinary image edits</h2>
+  <p>No earlier method poisons a multi-view dataset against reconstruction, so the paper compares against standard edits applied to every photo. Gaussian blur makes reconstruction <em>easier</em>, and JPEG barely matters. Rotations and shears change the photos a lot, yet SfM recovers new poses and 3DGS fits them anyway. Gaussian noise does hurt reconstruction, but only by visibly ruining the images. PatchPoison is the only method in the bottom-right corner of Figure 5.</p>
+  <figure class="paper tradeoff">
+    <img src="img/paper/tradeoff.jpg" alt="Scatter plot from the paper. x axis: LPIPS between poisoned images and renders (higher means stronger attack). y axis: LPIPS between poisoned and original images (lower means less visible). Clean and JPEG sit at the bottom left, Gaussian blur at low left, rotation and shear high on the left, Gaussian noise at the top right, and PatchPoison alone at the bottom right." width="1200" height="1160" loading="lazy">
+    <figcaption><b>Figure 5.</b> Trade-off between reconstruction degradation (x, higher is a stronger attack) and visibility (y, lower is less visible). An effective method sits bottom-right; only PatchPoison does.</figcaption>
+  </figure>
+  <div id="baseline-tables"></div>
+</section>
+
+<!-- ===================================================== limitations -->
+<section id="limitations">
+  <h2>Limitations</h2>
+  <p>The patch is less effective on complex real scenes with rich texture, where it is harder to tell apart from the background. Learned pose estimators that skip explicit keypoint matching (DUSt3R, MASt3R, MUSt3R) may be more resilient; adaptive, content-aware patches are a natural next step. PatchPoison is meant for content owners protecting their own imagery.</p>
+</section>
+
+<!-- ======================================================== citation -->
+<section id="citation">
+  <h2>Citation</h2>
+  <div class="bib">
+    <button class="chip copy" type="button" id="copy-bib">Copy</button>
+<pre id="bibtex">@article{wadekar2026patchpoison,
+  title={PatchPoison: Poisoning Multi-View Datasets to Degrade 3D Reconstruction},
+  author={Wadekar, Prajas and Bachina, Venkata Sai Pranav and Bhosikar, Kunal and Gangwal, Ankit and Sharma, Charu},
+  journal={arXiv preprint arXiv:2604.13153},
+  year={2026}
+}</pre>
+  </div>
+  <p class="fine">The code builds on the official <a href="https://github.com/graphdeco-inria/gaussian-splatting" target="_blank" rel="noopener">3D Gaussian Splatting</a> implementation, and the benchmarking pipeline is adapted from <a href="https://github.com/jiahaolu97/poison-splat" target="_blank" rel="noopener">Poison-Splat</a>. Renders in the demo are taken from the paper's Figures 1 and 6; training photos are from NeRF-Synthetic (Mildenhall et al., 2020).</p>
+</section>
+
+</main>
+
+<footer>
+  <div>
+    PatchPoison · CVPR 2026 Workshop (<a href="https://www.spar3d.org/" target="_blank" rel="noopener">SPAR-3D</a>) ·
+    <a href="https://arxiv.org/abs/2604.13153" target="_blank" rel="noopener">arXiv:2604.13153</a> ·
+    <a href="https://github.com/PrajasW/patch-poison" target="_blank" rel="noopener">code</a>
+  </div>
+</footer>
+
+<script src="assets/data.js?v=3"></script>
+<script src="assets/charts.js?v=3"></script>
+<script src="assets/results.js?v=3"></script>
+<script src="assets/demo.js?v=3"></script>
+<script src="assets/main.js?v=3"></script>
+</body>
+</html>
