@@ -1,9 +1,11 @@
 # PatchPoison: Poisoning Multi-View Datasets to Degrade 3D Reconstruction
-[![arXiv](https://img.shields.io/badge/arXiv-2604.13153-b31b1b.svg)](https://arxiv.org/abs/2604.13153)
+[![arXiv](https://img.shields.io/badge/arXiv-2604.13153-b31b1b.svg)](https://arxiv.org/abs/2604.13153) [![Project Page](https://img.shields.io/badge/Project-Page-1f6feb.svg)](https://prajasw.github.io/patch-poison/)
 
 <img width="782" height="251" alt="PatchPoison" src="https://github.com/user-attachments/assets/9735ff11-de2f-4e40-b67d-43a202d0d963" />
 
 This repository is the official code release for **PatchPoison**, a framework for evaluating the vulnerability of 3D Gaussian Splatting (3DGS) to dataset poisoning attacks. 
+
+**Project page:** [prajasw.github.io/patch-poison](https://prajasw.github.io/patch-poison/), with an interactive demo of the poisoned NeRF-Synthetic images and all of the paper's results.
 
 🎉 **Accepted at the [IEEE/CVF CVPR 2026 Workshop on Security, Privacy, and Adversarial Robustness in 3D Generative Vision Models (SPAR-3D)](https://www.spar3d.org/)!** 🎉
 
